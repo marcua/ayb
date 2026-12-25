@@ -86,6 +86,8 @@ pub struct EntityPermissions {
 #[derive(Serialize, Deserialize, Clone)]
 pub struct EntityQueryResponse {
     pub slug: String,
+    /// RFC 3339 timestamp, or `None` for entities that predate `created_at`.
+    pub created_at: Option<String>,
     pub profile: EntityProfile,
     pub databases: Vec<EntityDatabase>,
     pub permissions: EntityPermissions,
@@ -150,6 +152,15 @@ impl TabularFormatter for Vec<EntityDatabase> {
 pub struct EntityDatabase {
     pub slug: String,
     pub database_type: String,
+    /// RFC 3339 timestamp, or `None` for databases that predate `created_at`.
+    pub created_at: Option<String>,
+}
+
+/// Formats a UTC timestamp from the metadata database for API responses.
+pub fn format_timestamp(timestamp: chrono::NaiveDateTime) -> String {
+    timestamp
+        .and_utc()
+        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
 impl From<InstantiatedDatabase> for EntityDatabase {
@@ -157,6 +168,7 @@ impl From<InstantiatedDatabase> for EntityDatabase {
         Self {
             slug: value.slug,
             database_type: DBType::try_from(value.db_type).unwrap().to_str().into(),
+            created_at: value.created_at.map(format_timestamp),
         }
     }
 }

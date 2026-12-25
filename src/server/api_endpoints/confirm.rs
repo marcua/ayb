@@ -28,6 +28,7 @@ async fn confirm(
             organization: None,
             location: None,
             links: None,
+            created_at: Some(chrono::Utc::now().naive_utc()),
         })
         .await?;
 

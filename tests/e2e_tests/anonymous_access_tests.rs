@@ -80,6 +80,27 @@ pub async fn test_anonymous_access(
         .pool_max_idle_per_host(0)
         .build()?;
 
+    // Entity details include creation timestamps for the entity and its
+    // databases.
+    let details: serde_json::Value = client
+        .get(format!("{server_url}/v1/entity/{FIRST_ENTITY_SLUG}"))
+        .send()
+        .await?
+        .json()
+        .await?;
+    for created_at in [
+        &details["created_at"],
+        &details["databases"][0]["created_at"],
+    ] {
+        let created_at: chrono::DateTime<chrono::Utc> =
+            created_at.as_str().expect("missing created_at").parse()?;
+        let age = chrono::Utc::now() - created_at;
+        assert!(
+            age >= chrono::Duration::zero() && age < chrono::Duration::hours(1),
+            "Unexpected created_at: {created_at}"
+        );
+    }
+
     let query_url = format!("{server_url}/v1/{FIRST_ENTITY_DB}/query");
     let response = client.post(&query_url).body("SELECT 1").send().await?;
     assert_eq!(

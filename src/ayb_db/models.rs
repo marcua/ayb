@@ -152,6 +152,7 @@ pub struct Database {
     pub slug: String,
     pub db_type: i16,
     pub public_sharing_level: i16,
+    pub created_at: Option<chrono::NaiveDateTime>,
 }
 
 #[derive(Debug, FromRow, Serialize, Deserialize)]
@@ -161,6 +162,7 @@ pub struct InstantiatedDatabase {
     pub slug: String,
     pub db_type: i16,
     pub public_sharing_level: i16,
+    pub created_at: Option<chrono::NaiveDateTime>,
 }
 
 /// Represents properties of a database that can be updated.
@@ -186,6 +188,7 @@ pub struct Entity {
     pub organization: Option<String>,
     pub location: Option<String>,
     pub links: Option<Vec<Link>>,
+    pub created_at: Option<chrono::NaiveDateTime>,
 }
 
 /// The fields of this struct mean the following:
@@ -241,6 +244,7 @@ pub struct InstantiatedEntity {
     pub organization: Option<String>,
     pub location: Option<String>,
     pub links: Option<sqlx::types::Json<Vec<Link>>>,
+    pub created_at: Option<chrono::NaiveDateTime>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

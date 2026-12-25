@@ -165,15 +165,16 @@ RETURNING entity_id, short_token, hash, database_id, query_permission_level, app
             ) -> Result<InstantiatedDatabase, AybError> {
                 let db: InstantiatedDatabase = sqlx::query_as(
                     r#"
-                INSERT INTO database ( entity_id, slug, db_type, public_sharing_level )
-                VALUES ( $1, $2, $3, $4 )
-                RETURNING id, entity_id, slug, db_type, public_sharing_level
+                INSERT INTO database ( entity_id, slug, db_type, public_sharing_level, created_at )
+                VALUES ( $1, $2, $3, $4, $5 )
+                RETURNING id, entity_id, slug, db_type, public_sharing_level, created_at
                 "#,
                 )
                 .bind(database.entity_id)
                 .bind(&database.slug)
                 .bind(database.db_type)
                 .bind(database.public_sharing_level)
+                .bind(database.created_at)
                 .fetch_one(&self.pool)
                 .await
                 .or_else(|err| match err {
@@ -255,7 +256,8 @@ SELECT
     database.slug,
     database.entity_id,
     database.db_type,
-    database.public_sharing_level
+    database.public_sharing_level,
+    database.created_at
 FROM database
 JOIN entity on database.entity_id = entity.id
 WHERE
@@ -292,7 +294,8 @@ SELECT
     description,
     organization,
     location,
-    links
+    links,
+    created_at
 FROM entity
 WHERE slug = $1
         "#,
@@ -325,7 +328,8 @@ SELECT
     description,
     organization,
     location,
-    links
+    links,
+    created_at
 FROM entity
 WHERE id = $1
         "#,
@@ -388,7 +392,7 @@ WHERE entity_id = $1
 
                 query.push(" WHERE database.id = ");
                 query.push_bind(database_id);
-                query.push(" RETURNING id, entity_id, slug, db_type, public_sharing_level;");
+                query.push(" RETURNING id, entity_id, slug, db_type, public_sharing_level, created_at;");
 
                 let database: InstantiatedDatabase = query.build_query_as()
                     .fetch_one(&self.pool)
@@ -444,7 +448,7 @@ WHERE entity_id = $1
 
                 query.push(" WHERE entity.id = ");
                 query.push_bind(entity_id);
-                query.push(" RETURNING id, slug, entity_type, display_name, description, organization, location, links;");
+                query.push(" RETURNING id, slug, entity_type, display_name, description, organization, location, links, created_at;");
 
                 let entity: InstantiatedEntity = query.build_query_as()
                     .fetch_one(&self.pool)
@@ -487,8 +491,8 @@ ON CONFLICT (entity_id, database_id) DO UPDATE
                 let mut tx = self.pool.begin().await?;
                 sqlx::query(
                     r#"
-INSERT INTO entity ( slug, entity_type )
-VALUES ( $1, $2 )
+INSERT INTO entity ( slug, entity_type, created_at )
+VALUES ( $1, $2, $3 )
 ON CONFLICT (slug) DO UPDATE
     SET entity_type = $2
     WHERE false;
@@ -496,11 +500,12 @@ ON CONFLICT (slug) DO UPDATE
                 )
                 .bind(&entity.slug)
                 .bind(entity.entity_type)
+                .bind(entity.created_at)
                 .execute(&mut tx)
                 .await?;
                 let entity: InstantiatedEntity = sqlx::query_as(
                     r#"
-SELECT id, slug, entity_type, display_name, description, organization, location, links
+SELECT id, slug, entity_type, display_name, description, organization, location, links, created_at
 FROM entity
 WHERE slug = $1;
                 "#,
@@ -546,7 +551,8 @@ SELECT
     entity_id,
     slug,
     db_type,
-    public_sharing_level
+    public_sharing_level,
+    created_at
 FROM database
 WHERE database.entity_id = $1
 ORDER BY id DESC
@@ -815,5 +821,68 @@ pub async fn connect_to_ayb_db(url: String) -> Result<Box<dyn AybDb>, AybError> 
                 "Database type for {url} is not supported (currently only SQLite and PostgreSQL)"
             ),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ayb_db::models::{DBType, EntityType, PublicSharingLevel};
+    use chrono::{Duration, NaiveDateTime, Utc};
+
+    fn entity(slug: &str, created_at: NaiveDateTime) -> Entity {
+        Entity {
+            slug: slug.to_string(),
+            entity_type: EntityType::User as i16,
+            display_name: None,
+            description: None,
+            organization: None,
+            location: None,
+            links: None,
+            created_at: Some(created_at),
+        }
+    }
+
+    #[tokio::test]
+    async fn created_at_is_set_once_and_optional() {
+        let dir = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}/ayb.sqlite", dir.path().display());
+        let ayb_db = SqliteAybDb::connect(url).await;
+        let created_at = Utc::now().naive_utc();
+
+        let created = ayb_db
+            .get_or_create_entity(&entity("new", created_at))
+            .await
+            .unwrap();
+        assert_eq!(created.created_at, Some(created_at));
+
+        // Logging in again calls `get_or_create_entity` with a later
+        // timestamp, which shouldn't overwrite the original one.
+        let existing = ayb_db
+            .get_or_create_entity(&entity("new", created_at + Duration::days(1)))
+            .await
+            .unwrap();
+        assert_eq!(existing.id, created.id);
+        assert_eq!(existing.created_at, Some(created_at));
+
+        let database = ayb_db
+            .create_database(&Database {
+                entity_id: created.id,
+                slug: "test.sqlite".to_string(),
+                db_type: DBType::Sqlite as i16,
+                public_sharing_level: PublicSharingLevel::NoAccess as i16,
+                created_at: Some(created_at),
+            })
+            .await
+            .unwrap();
+        assert_eq!(database.created_at, Some(created_at));
+
+        // Rows that predate the `created_at` migration have no timestamp.
+        sqlx::query("INSERT INTO entity ( slug, entity_type ) VALUES ( 'old', 0 )")
+            .execute(&ayb_db.pool)
+            .await
+            .unwrap();
+        let old = ayb_db.get_entity_by_slug("old").await.unwrap();
+        assert_eq!(old.created_at, None);
     }
 }
