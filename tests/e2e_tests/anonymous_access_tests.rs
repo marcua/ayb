@@ -101,6 +101,18 @@ pub async fn test_anonymous_access(
         );
     }
 
+    test_homepage(server_url, first_token, true).await?;
+
+    // Databases that can be forked but not queried are public, too.
+    update_database(
+        config_path,
+        first_token,
+        FIRST_ENTITY_DB,
+        Some("fork"),
+        "Database e2e-first/test.sqlite updated successfully",
+    )?;
+    test_homepage(server_url, first_token, true).await?;
+
     let query_url = format!("{server_url}/v1/{FIRST_ENTITY_DB}/query");
     let response = client.post(&query_url).body("SELECT 1").send().await?;
     assert_eq!(
@@ -149,6 +161,86 @@ pub async fn test_anonymous_access(
         "csv",
         &format!("No queryable databases owned by {FIRST_ENTITY_SLUG}"),
     )?;
+
+    // The homepage no longer lists the database.
+    test_homepage(server_url, first_token, false).await?;
+
+    Ok(())
+}
+
+/// Checks the homepage and the public database list it shows, where
+/// `FIRST_ENTITY_DB` is the only database that might be public.
+async fn test_homepage(
+    server_url: &str,
+    token: &str,
+    expect_public_database: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .pool_max_idle_per_host(0)
+        .build()?;
+
+    let list: serde_json::Value = client
+        .get(format!("{server_url}/v1/public_databases"))
+        .send()
+        .await?
+        .json()
+        .await?;
+    let listed: Vec<String> = list["databases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|db| {
+            format!(
+                "{}/{}",
+                db["entity"].as_str().unwrap(),
+                db["slug"].as_str().unwrap()
+            )
+        })
+        .collect();
+    let expected: Vec<&str> = if expect_public_database {
+        vec![FIRST_ENTITY_DB]
+    } else {
+        vec![]
+    };
+    assert_eq!(listed, expected);
+
+    let home_url = format!("{server_url}/");
+    let response = client.get(&home_url).send().await?;
+    assert_eq!(response.status(), 200);
+    let html = response.text().await?;
+    assert!(html.contains("href=\"/register\"") && html.contains("href=\"/log_in\""));
+    assert_eq!(
+        html.contains(&format!("href=\"/{FIRST_ENTITY_DB}\"")),
+        expect_public_database
+    );
+    assert_eq!(
+        html.contains("Recent public databases"),
+        expect_public_database
+    );
+
+    // Logged-in users are redirected to their profile.
+    let response = client
+        .get(&home_url)
+        .header("Cookie", format!("auth={FIRST_ENTITY_SLUG}:{token}"))
+        .send()
+        .await?;
+    assert_eq!(response.status(), 302);
+    assert_eq!(
+        response.headers()["location"].to_str()?,
+        format!("/{FIRST_ENTITY_SLUG}")
+    );
+
+    // An invalid token gets the logged-out homepage and a cleared cookie.
+    let response = client
+        .get(&home_url)
+        .header("Cookie", format!("auth={FIRST_ENTITY_SLUG}:{token}bad"))
+        .send()
+        .await?;
+    assert_eq!(response.status(), 200);
+    assert!(response.headers()["set-cookie"]
+        .to_str()?
+        .starts_with("auth=;"));
 
     Ok(())
 }

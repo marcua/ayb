@@ -1,0 +1,38 @@
+{% extends "base_content.html" %}
+
+{% block title %}Create, share, and query databases{% endblock %}
+
+{% block page_content %}
+<div class="max-w-screen-md mx-auto">
+    <div class="text-center" style="padding: 4rem 0;">
+        <h1 class="text-4xl font-bold mb-4">Create, share, and query databases from anywhere.</h1>
+        <p class="text-lg text-muted-foreground mb-6">Host SQLite and DuckDB databases, share them with collaborators, and query them from the web, the command line, or an API.</p>
+        <div class="flex justify-center items-center gap-4">
+            <a href="/register" class="uk-btn uk-btn-primary">Create an account</a>
+            <a href="/log_in" class="uk-btn uk-btn-default">Log in</a>
+        </div>
+    </div>
+    {% if databases | length > 0 %}
+    <div id="public-databases" class="mb-6">
+        <h2 class="uk-h3 mb-4">Recent public databases</h2>
+        <ul class="border rounded-lg divide-y divide-border">
+            {% for db in databases %}
+            <li class="flex justify-between items-center gap-4 p-4">
+                <span class="break-all">
+                    <a href="/{{ db.entity }}" class="text-muted-foreground hover:underline">{{ db.entity }}</a>
+                    /
+                    <a href="/{{ db.entity }}/{{ db.slug }}" class="font-semibold hover:underline">{{ db.slug }}</a>
+                </span>
+                <span class="text-sm text-muted-foreground text-right">
+                    {{ db.database_type }}{% if db.created_at %} · {{ db.created_at | date(format="%b %-d, %Y") }}{% endif %}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+    <p class="text-center text-sm text-muted-foreground" style="padding: 2rem 0;">
+        Powered by <a href="https://github.com/marcua/ayb" class="underline">ayb</a>, an open source database management system.
+    </p>
+</div>
+{% endblock %}

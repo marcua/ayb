@@ -44,6 +44,8 @@ database_url = "sqlite://ayb_data/ayb.sqlite"
 # Or, for Postgres:
 # database_url = "postgresql://postgres_user:test@localhost:5432/test_db"
 data_path = "./ayb_data"
+# Whether to list recently created public databases on the homepage:
+list_public_databases = true
 
 [authentication]
 # A secret (and unique to your server) key that is used for account registration.
@@ -369,6 +371,8 @@ By default, only the owner / creator of an `ayb` database can access
 it. It's possible to share `ayb` databases in two ways:
 * By setting the public sharing level of the database to give all entities some level of access to the database.
 * By sharing the database with a particular entity.
+
+Databases with a public sharing level of `fork` or `read-only` are public: anyone, including people who aren't logged in, can see that they exist. The most recently created ones are listed on the server's homepage. If you run a server and don't want that list, set `list_public_databases = false` in `ayb.toml`.
 
 To set the public sharing level of a database, select one of the following options:
 ```bash
