@@ -89,7 +89,7 @@ fn query_sqlite(
     if !allow_unsafe {
         // Disable the usage of ATTACH
         // https://www.sqlite.org/lang_attach.html
-        conn.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0);
+        conn.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)?;
         // Prevent queries from deliberately corrupting the database
         // https://www.sqlite.org/c3ref/c_dbconfig_defensive.html
         conn.db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE)?;
