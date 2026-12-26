@@ -92,7 +92,7 @@ fn query_sqlite(
         conn.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)?;
         // Prevent queries from deliberately corrupting the database
         // https://www.sqlite.org/c3ref/c_dbconfig_defensive.html
-        conn.db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE)?;
+        conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
     }
 
     let mut prepared = conn.prepare(query)?;
@@ -133,4 +133,30 @@ fn query_sqlite(
         fields,
         rows: results,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_defensive_mode_blocks_shadow_table_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.sqlite");
+        let query = |sql: &str| query_sqlite(&path, sql, false, QueryMode::ReadWrite);
+
+        query("CREATE VIRTUAL TABLE docs USING fts5(body);").unwrap();
+        query("INSERT INTO docs VALUES ('hello world');").unwrap();
+
+        // `docs_data` is a shadow table holding the index's internals.
+        // Writing to it directly can corrupt the index.
+        let err = query("DELETE FROM docs_data;").unwrap_err();
+        assert!(
+            format!("{err:?}").contains("table docs_data may not be modified"),
+            "unexpected error: {err:?}"
+        );
+
+        let result = query("SELECT body FROM docs WHERE docs MATCH 'hello';").unwrap();
+        assert_eq!(result.rows, vec![vec![Some("hello world".to_string())]]);
+    }
 }
