@@ -6,8 +6,8 @@ mod utils;
 
 use crate::browser_e2e_tests::{
     test_create_and_query_database_flow, test_duckdb_flow, test_entity_profile_flow,
-    test_oauth_deny_flow, test_oauth_flow, test_permissions_flow, test_registration_flow,
-    test_snapshots_flow, test_token_management_flow, ConfirmVia,
+    test_homepage_flow, test_oauth_deny_flow, test_oauth_flow, test_permissions_flow,
+    test_registration_flow, test_snapshots_flow, test_token_management_flow, ConfirmVia,
 };
 use crate::e2e_tests::{
     test_anonymous_access, test_create_and_query_db, test_create_and_query_duckdb,
@@ -42,6 +42,7 @@ fn default_server_config() -> Result<(), Box<dyn std::error::Error>> {
 port = 5433
 database_url = "sqlite://ayb_data/ayb.sqlite"
 data_path = "./ayb_data"
+list_public_databases = true
 
 [authentication]
 !!!fernet_line!!!
@@ -158,6 +159,9 @@ async fn browser_e2e() -> Result<(), Box<dyn std::error::Error>> {
 
     // Test DuckDB flows
     test_duckdb_flow(page, &username, &base_url).await?;
+
+    // Test the homepage (logs the user out, so this runs last)
+    test_homepage_flow(page, &username, &base_url).await?;
 
     Ok(())
 }

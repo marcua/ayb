@@ -43,6 +43,7 @@ fn templates() -> &'static Tera {
                 "profile_fragment.html",
                 include_str!("templates/profile_fragment.html"),
             ),
+            ("home.html", include_str!("templates/home.html")),
             ("log_in.html", include_str!("templates/log_in.html")),
             (
                 "log_in_check_email.html",

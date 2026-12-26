@@ -1,8 +1,9 @@
 use crate::ayb_db::models::{
-    APITokenWithDatabase, DBType, DatabasePermission, EntityType,
+    APITokenWithDatabase, DBType, DatabasePermission, DatabaseWithEntity, EntityType,
     InstantiatedDatabase as PersistedDatabase, InstantiatedDatabase,
     InstantiatedEntity as PersistedEntity,
 };
+use crate::error::AybError;
 use crate::formatting::TabularFormatter;
 use crate::hosted_db::QueryMode;
 use crate::server::snapshots::models::ListSnapshotResult;
@@ -171,6 +172,33 @@ impl From<InstantiatedDatabase> for EntityDatabase {
             created_at: value.created_at.map(format_timestamp),
         }
     }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PublicDatabase {
+    pub entity: String,
+    pub slug: String,
+    pub database_type: String,
+    /// RFC 3339 timestamp, or `None` for databases that predate `created_at`.
+    pub created_at: Option<String>,
+}
+
+impl TryFrom<DatabaseWithEntity> for PublicDatabase {
+    type Error = AybError;
+
+    fn try_from(value: DatabaseWithEntity) -> Result<Self, Self::Error> {
+        Ok(Self {
+            entity: value.entity_slug,
+            slug: value.slug,
+            database_type: DBType::try_from(value.db_type)?.to_str().into(),
+            created_at: value.created_at.map(format_timestamp),
+        })
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PublicDatabaseList {
+    pub databases: Vec<PublicDatabase>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
