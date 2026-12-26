@@ -3,6 +3,7 @@ use crate::hosted_db::engine::DbEngine;
 use crate::hosted_db::{sql_string_literal, QueryMode, QueryResult};
 use rusqlite;
 use rusqlite::config::DbConfig;
+use rusqlite::fallible_iterator::FallibleIterator;
 use rusqlite::limits::Limit;
 use rusqlite::types::ValueRef;
 use std::path::Path;
@@ -95,7 +96,17 @@ fn query_sqlite(
         conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
     }
 
-    let mut prepared = conn.prepare(query)?;
+    let mut statements = rusqlite::Batch::new(&conn, query);
+    let mut prepared = statements.next()?.ok_or_else(|| AybError::Other {
+        message: "The query is empty".to_string(),
+    })?;
+    // An error here also means there is a second statement: it can fail
+    // to prepare because it depends on the first, which hasn't run yet.
+    if !matches!(statements.next(), Ok(None)) {
+        return Err(AybError::Other {
+            message: "SQLite queries can only contain one statement. Nothing was run; send each statement as its own query.".to_string(),
+        });
+    }
     let num_columns = prepared.column_count();
     let mut fields: Vec<String> = Vec::new();
     for column_index in 0..num_columns {
@@ -158,5 +169,32 @@ mod tests {
 
         let result = query("SELECT body FROM docs WHERE docs MATCH 'hello';").unwrap();
         assert_eq!(result.rows, vec![vec![Some("hello world".to_string())]]);
+    }
+
+    #[test]
+    fn test_only_one_statement_per_query() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.sqlite");
+        let query = |sql: &str| query_sqlite(&path, sql, false, QueryMode::ReadWrite);
+
+        for sql in [
+            "SELECT 1; SELECT 2",
+            "CREATE TABLE t(a); INSERT INTO t VALUES (1);",
+        ] {
+            let err = query(sql).unwrap_err();
+            assert!(
+                err.to_string().contains("only contain one statement"),
+                "unexpected error for {sql:?}: {err:?}"
+            );
+        }
+        let result = query("SELECT name FROM sqlite_master;").unwrap();
+        assert!(result.rows.is_empty(), "nothing should have run");
+
+        for sql in ["SELECT 1;", "SELECT 1;;", "SELECT 1; -- note", "SELECT ';'"] {
+            assert_eq!(query(sql).unwrap().rows.len(), 1, "failed for {sql:?}");
+        }
+
+        let err = query("-- note").unwrap_err();
+        assert_eq!(err.to_string(), "The query is empty");
     }
 }
