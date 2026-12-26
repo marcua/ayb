@@ -501,7 +501,7 @@ ON CONFLICT (slug) DO UPDATE
                 .bind(&entity.slug)
                 .bind(entity.entity_type)
                 .bind(entity.created_at)
-                .execute(&mut tx)
+                .execute(&mut *tx)
                 .await?;
                 let entity: InstantiatedEntity = sqlx::query_as(
                     r#"
@@ -511,7 +511,7 @@ WHERE slug = $1;
                 "#,
                 )
                 .bind(&entity.slug)
-                .fetch_one(&mut tx)
+                .fetch_one(&mut *tx)
                 .await?;
                 tx.commit().await?;
                 Ok(entity)
