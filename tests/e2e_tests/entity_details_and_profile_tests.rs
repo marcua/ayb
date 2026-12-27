@@ -1,10 +1,12 @@
 use crate::e2e_tests::{FIRST_ENTITY_SLUG, FIRST_ENTITY_SLUG_CASED};
 use crate::utils::ayb::{list_databases, profile, update_profile};
+use ayb::client::http::AybClient;
 use std::collections::HashMap;
 
-pub fn test_entity_details_and_profile(
+pub async fn test_entity_details_and_profile(
     config_path: &str,
     api_keys: &HashMap<String, Vec<String>>,
+    server_url: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // List databases from first account using its API key
     list_databases(
@@ -14,6 +16,30 @@ pub fn test_entity_details_and_profile(
         "csv",
         "Database slug,Type\nanother.sqlite,sqlite\ntest.sqlite,sqlite",
     )?;
+
+    // The CLI doesn't show creation timestamps, so check that the API call
+    // behind it returns them for the entity and each of its databases.
+    let details = AybClient {
+        base_url: server_url.to_string(),
+        api_token: Some(api_keys.get("first").unwrap()[0].clone()),
+    }
+    .entity_details(FIRST_ENTITY_SLUG)
+    .await?;
+    assert_eq!(details.databases.len(), 2);
+    for created_at in details
+        .databases
+        .iter()
+        .map(|database| &database.created_at)
+        .chain([&details.created_at])
+    {
+        let created_at: chrono::DateTime<chrono::Utc> =
+            created_at.as_ref().expect("missing created_at").parse()?;
+        let age = chrono::Utc::now() - created_at;
+        assert!(
+            age >= chrono::Duration::zero() && age < chrono::Duration::hours(1),
+            "Unexpected created_at: {created_at}"
+        );
+    }
 
     // List databases from first account using the API key of the second account
     list_databases(

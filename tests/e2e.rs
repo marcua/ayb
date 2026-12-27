@@ -92,7 +92,7 @@ async fn client_server_integration(
 
     let api_keys = test_registration(test_type, &config_path, server_url, &mut expected_config)?;
     test_create_and_query_db(&config_path, &api_keys, server_url, &mut expected_config)?;
-    test_entity_details_and_profile(&config_path, &api_keys)?;
+    test_entity_details_and_profile(&config_path, &api_keys, server_url).await?;
     test_snapshots(test_type, &config_path, &api_keys).await?;
     test_permissions(&config_path, &api_keys).await?;
     test_anonymous_access(&config_path, &api_keys, server_url).await?;
