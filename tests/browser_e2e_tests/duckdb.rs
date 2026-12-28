@@ -22,6 +22,13 @@ pub async fn test_duckdb_flow(
     )
     .await?;
 
+    // Existing databases show when they were created.
+    let page_text = page.locator("body").inner_text().await?;
+    assert!(
+        page_text.contains("Type: sqlite · Created "),
+        "Database creation date should be visible"
+    );
+
     page.locator("button:has-text('Create database')")
         .first()
         .click(Some(ClickOptions::builder().timeout(3000.0).build()))

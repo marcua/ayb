@@ -35,7 +35,7 @@ pub async fn test_anonymous_access(
         server_url,
         FIRST_ENTITY_SLUG,
         "csv",
-        "Database slug,Type\ntest.sqlite,sqlite",
+        "Database slug,Type,Created\ntest.sqlite,sqlite,<created_at>",
     )?;
 
     // `ayb client database_details` without an API token succeeds for a

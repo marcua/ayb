@@ -92,10 +92,10 @@ $ ayb client create_database marcua/test.duckdb duckdb
 Successfully created marcua/test.duckdb
 
 $ ayb client list marcua
- Database slug | Type
----------------+--------
- test.duckdb   | duckdb
- test.sqlite   | sqlite
+ Database slug | Type   | Created
+---------------+--------+----------------------
+ test.duckdb   | duckdb | 2026-12-28T15:04:12Z
+ test.sqlite   | sqlite | 2026-12-28T15:03:40Z
 
 $ ayb client query marcua/test.sqlite "CREATE TABLE favorite_databases(name varchar, score integer);"
 
@@ -128,9 +128,9 @@ $ ayb client update_profile marcua --display_name 'Adam Marcus' --links 'http://
 Successfully updated profile
 
 $ ayb client profile marcua
- Display name | Description | Organization | Location | Links
---------------+-------------+--------------+----------+-------------------
- Adam Marcus  |             |              |          | http://marcua.net
+ Display name | Description | Organization | Location | Links             | Created
+--------------+-------------+--------------+----------+-------------------+----------------------
+ Adam Marcus  |             |              |          | http://marcua.net | 2026-12-28T15:01:27Z
 ```
 
 Note that the command line also saved a configuration file for your

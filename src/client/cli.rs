@@ -385,8 +385,8 @@ pub async fn execute_client_command(matches: &ArgMatches) -> std::io::Result<()>
         ) {
             match client.entity_details(entity).await {
                 Ok(response) => match format {
-                    OutputFormat::Table => response.profile.generate_table()?,
-                    OutputFormat::Csv => response.profile.generate_csv()?,
+                    OutputFormat::Table => response.generate_table()?,
+                    OutputFormat::Csv => response.generate_csv()?,
                 },
                 Err(err) => println!("Error: {err}"),
             }
