@@ -38,6 +38,7 @@ async fn create_database(
         slug: path.database.clone(),
         db_type: db_type as i16,
         public_sharing_level: PublicSharingLevel::from_str(&public_sharing_level)? as i16,
+        created_at: Some(chrono::Utc::now().naive_utc()),
     };
     let authenticated_entity = unwrap_authenticated_entity(&authenticated_entity)?;
     if can_create_database(&authenticated_entity, &entity) {
