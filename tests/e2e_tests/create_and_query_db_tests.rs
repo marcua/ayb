@@ -77,6 +77,16 @@ pub fn test_create_and_query_db(
         "Error: Invalid API token",
     )?;
 
+    // Can't run multiple SQLite statements in one query.
+    query(
+        config_path,
+        &api_keys.get("first").unwrap()[0],
+        "CREATE TABLE test_table(fname varchar); INSERT INTO test_table VALUES ('the first');",
+        FIRST_ENTITY_DB,
+        "table",
+        "Error: SQLite queries can only contain one statement.",
+    )?;
+
     // Populate and query database. Alternate through the three API
     // keys for the first account to ensure they all work.
     query(
