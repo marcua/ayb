@@ -152,10 +152,7 @@ impl BrowserHelpers {
                 "#,
                 selector
             );
-            if let Err(e) = page
-                .evaluate::<serde_json::Value, serde_json::Value>(&script, None)
-                .await
-            {
+            if let Err(e) = page.evaluate::<serde_json::Value>(&script, ()).await {
                 println!("Warning: Could not grey out selector '{}': {}", selector, e);
             }
         }

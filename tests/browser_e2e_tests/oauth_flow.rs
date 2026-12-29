@@ -95,7 +95,7 @@ async fn complete_oauth_flow(
         "#,
         db = database_path
     );
-    page.evaluate::<serde_json::Value, serde_json::Value>(&select_script, None)
+    page.evaluate::<serde_json::Value>(&select_script, ())
         .await?;
 
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
@@ -378,7 +378,7 @@ pub async fn test_oauth_deny_flow(
         "#,
         db = database_path
     );
-    page.evaluate::<serde_json::Value, serde_json::Value>(&select_script, None)
+    page.evaluate::<serde_json::Value>(&select_script, ())
         .await?;
 
     BrowserHelpers::screenshot_compare(page, "oauth_before_deny", &[]).await?;
