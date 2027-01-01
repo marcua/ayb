@@ -2,7 +2,8 @@ use crate::ayb_db::db_interfaces::AybDb;
 use crate::ayb_db::models::InstantiatedEntity;
 use crate::error::AybError;
 use crate::http::structs::{
-    EntityPath, EntityPermissions, EntityProfile, EntityProfileLink, EntityQueryResponse,
+    format_timestamp, EntityPath, EntityPermissions, EntityProfile, EntityProfileLink,
+    EntityQueryResponse,
 };
 use crate::server::permissions::{
     can_create_database, can_discover_database, is_publicly_discoverable,
@@ -49,6 +50,7 @@ pub async fn entity_details(
 
     Ok(web::Json(EntityQueryResponse {
         slug: entity_slug.to_string(),
+        created_at: desired_entity.created_at.map(format_timestamp),
         profile: EntityProfile {
             display_name: desired_entity.display_name,
             description: desired_entity.description,
