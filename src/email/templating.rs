@@ -29,6 +29,7 @@ mod tests {
             public_url,
             database_url: "sqlite://test.db".to_string(),
             data_path: "./test_data".to_string(),
+            list_public_databases: true,
             authentication: AybConfigAuthentication {
                 fernet_key: "test_key".to_string(),
                 token_expiration_seconds: 3600,

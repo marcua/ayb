@@ -13,10 +13,7 @@ fn is_owner(authenticated_entity: &InstantiatedEntity, database: &InstantiatedDa
 
 pub fn is_publicly_discoverable(database: &InstantiatedDatabase) -> Result<bool, AybError> {
     let level = PublicSharingLevel::try_from(database.public_sharing_level)?;
-    Ok(matches!(
-        level,
-        PublicSharingLevel::ReadOnly | PublicSharingLevel::Fork
-    ))
+    Ok(PublicSharingLevel::DISCOVERABLE.contains(&level))
 }
 
 pub fn can_create_database(

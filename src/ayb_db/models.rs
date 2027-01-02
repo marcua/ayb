@@ -137,6 +137,12 @@ try_from_i16!(PublicSharingLevel, {
 });
 
 impl PublicSharingLevel {
+    /// Levels at which anyone, logged in or not, can see that a database
+    /// exists. `Fork` databases are public even though they can't be
+    /// queried without forking them.
+    pub const DISCOVERABLE: [PublicSharingLevel; 2] =
+        [PublicSharingLevel::Fork, PublicSharingLevel::ReadOnly];
+
     pub fn to_str(&self) -> &str {
         match self {
             PublicSharingLevel::NoAccess => "no-access",
@@ -162,6 +168,15 @@ pub struct InstantiatedDatabase {
     pub slug: String,
     pub db_type: i16,
     pub public_sharing_level: i16,
+    pub created_at: Option<chrono::NaiveDateTime>,
+}
+
+/// A database along with the slug of the entity that owns it.
+#[derive(Debug, FromRow)]
+pub struct DatabaseWithEntity {
+    pub entity_slug: String,
+    pub slug: String,
+    pub db_type: i16,
     pub created_at: Option<chrono::NaiveDateTime>,
 }
 

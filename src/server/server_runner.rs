@@ -24,7 +24,8 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .service(api_endpoints::confirm_endpoint)
         .service(api_endpoints::log_in_endpoint)
         .service(api_endpoints::register_endpoint)
-        .service(api_endpoints::oauth_token_endpoint);
+        .service(api_endpoints::oauth_token_endpoint)
+        .service(api_endpoints::list_public_databases_endpoint);
 
     // API endpoints under /v1. Each endpoint declares its own auth posture
     // via a `wrap = ...` attribute on its route macro:
@@ -75,6 +76,7 @@ pub fn config(cfg: &mut web::ServiceConfig) {
         .service(ui_endpoints::register_submit_endpoint)
         .service(ui_endpoints::confirm_endpoint)
         .service(ui_endpoints::confirm_submit_endpoint)
+        .service(ui_endpoints::home_endpoint)
         .service(ui_endpoints::entity_tokens_endpoint)
         .service(ui_endpoints::revoke_token_endpoint)
         .service(ui_endpoints::oauth_authorize_endpoint)

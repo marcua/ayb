@@ -82,6 +82,10 @@ pub struct AybConfigSnapshots {
     pub automation: Option<AybConfigSnapshotsAutomation>,
 }
 
+fn default_list_public_databases() -> bool {
+    true
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct AybConfig {
     pub host: String,
@@ -89,6 +93,10 @@ pub struct AybConfig {
     pub public_url: Option<String>,
     pub database_url: String,
     pub data_path: String,
+    /// Whether to list recently created public databases on the homepage
+    /// and in the API.
+    #[serde(default = "default_list_public_databases")]
+    pub list_public_databases: bool,
     pub authentication: AybConfigAuthentication,
     pub email: AybConfigEmailBackends,
     pub cors: AybConfigCors,
@@ -106,6 +114,7 @@ pub fn default_server_config() -> AybConfig {
         public_url: None,
         database_url: "sqlite://ayb_data/ayb.sqlite".to_string(),
         data_path: "./ayb_data".to_string(),
+        list_public_databases: default_list_public_databases(),
         authentication: AybConfigAuthentication {
             fernet_key: fernet::Fernet::generate_key(),
             token_expiration_seconds: 3600,

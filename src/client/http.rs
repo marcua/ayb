@@ -3,7 +3,7 @@ use crate::error::AybError;
 use crate::hosted_db::QueryResult;
 use crate::http::structs::{
     APIToken, Database, DatabaseDetails, DatabasePermissions, EmptyResponse, EntityQueryResponse,
-    SnapshotList, TokenList,
+    PublicDatabaseList, SnapshotList, TokenList,
 };
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde::de::DeserializeOwned;
@@ -167,6 +167,16 @@ impl AybClient {
         let response = reqwest::Client::new()
             .get(self.make_url(format!("entity/{entity}")))
             .headers(headers)
+            .send()
+            .await?;
+
+        self.handle_response(response, reqwest::StatusCode::OK)
+            .await
+    }
+
+    pub async fn list_public_databases(&self) -> Result<PublicDatabaseList, AybError> {
+        let response = reqwest::Client::new()
+            .get(self.make_url("public_databases".to_owned()))
             .send()
             .await?;
 

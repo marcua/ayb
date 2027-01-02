@@ -1,9 +1,9 @@
 use crate::ayb_db::models::{
-    APIToken, APITokenWithDatabase, AuthenticationMethod, Database, DatabasePermission, Entity,
-    EntityDatabasePermission, EntityDatabaseSharingLevel, InstantiatedAuthenticationMethod,
-    InstantiatedDatabase, InstantiatedEntity, NewOAuthAuthorizationRequest,
-    OAuthAuthorizationRequest, OAuthAuthorizationRequestWithDatabase, PartialDatabase,
-    PartialEntity,
+    APIToken, APITokenWithDatabase, AuthenticationMethod, Database, DatabasePermission,
+    DatabaseWithEntity, Entity, EntityDatabasePermission, EntityDatabaseSharingLevel,
+    InstantiatedAuthenticationMethod, InstantiatedDatabase, InstantiatedEntity,
+    NewOAuthAuthorizationRequest, OAuthAuthorizationRequest, OAuthAuthorizationRequestWithDatabase,
+    PartialDatabase, PartialEntity, PublicSharingLevel,
 };
 use crate::error::AybError;
 use async_trait::async_trait;
@@ -74,6 +74,10 @@ pub trait AybDb: DynClone + Send + Sync {
         &self,
         entity: &InstantiatedEntity,
     ) -> Result<Vec<InstantiatedDatabase>, AybError>;
+    async fn list_recent_public_databases(
+        &self,
+        limit: i64,
+    ) -> Result<Vec<DatabaseWithEntity>, AybError>;
     async fn list_database_permissions(
         &self,
         database: &InstantiatedDatabase,
@@ -565,6 +569,36 @@ ORDER BY id DESC
                 Ok(databases)
             }
 
+            async fn list_recent_public_databases(
+                &self,
+                limit: i64,
+            ) -> Result<Vec<DatabaseWithEntity>, AybError> {
+                let [fork, read_only] = PublicSharingLevel::DISCOVERABLE;
+                // Order by ID because databases that predate `created_at`
+                // don't have a timestamp.
+                let databases: Vec<DatabaseWithEntity> = sqlx::query_as(
+                    r#"
+SELECT
+    entity.slug AS entity_slug,
+    database.slug,
+    database.db_type,
+    database.created_at
+FROM database
+JOIN entity ON database.entity_id = entity.id
+WHERE database.public_sharing_level IN ($1, $2)
+ORDER BY database.id DESC
+LIMIT $3
+                    "#,
+                )
+                .bind(fork as i16)
+                .bind(read_only as i16)
+                .bind(limit)
+                .fetch_all(&self.pool)
+                .await?;
+
+                Ok(databases)
+            }
+
             async fn list_database_permissions(
                 &self,
                 database: &InstantiatedDatabase,
@@ -827,7 +861,7 @@ pub async fn connect_to_ayb_db(url: String) -> Result<Box<dyn AybDb>, AybError> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ayb_db::models::{DBType, EntityType, PublicSharingLevel};
+    use crate::ayb_db::models::{DBType, EntityType};
     use chrono::{Duration, NaiveDateTime, Utc};
 
     fn entity(slug: &str, created_at: NaiveDateTime) -> Entity {
