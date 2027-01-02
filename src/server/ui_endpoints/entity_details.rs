@@ -37,6 +37,7 @@ pub async fn entity_details(
     context.insert("organization", &entity_response.profile.organization);
     context.insert("location", &entity_response.profile.location);
     context.insert("links", &entity_response.profile.links);
+    context.insert("created_at", &entity_response.created_at);
     context.insert(
         "can_create_database",
         &entity_response.permissions.can_create_database,
@@ -112,6 +113,7 @@ pub async fn update_profile(
             context.insert("organization", &entity_response.profile.organization);
             context.insert("location", &entity_response.profile.location);
             context.insert("links", &entity_response.profile.links);
+            context.insert("created_at", &entity_response.created_at);
             context.insert(
                 "logged_in_entity",
                 &authentication_details(&req).map(|details| details.entity),

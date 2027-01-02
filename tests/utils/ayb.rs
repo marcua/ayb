@@ -93,6 +93,21 @@ pub fn register(
     Ok(())
 }
 
+/// Creation timestamps differ on every run, so check that each one is
+/// recent and replace it with `<created_at>`.
+fn mask_created_at(output: &str) -> Result<String, Box<dyn std::error::Error>> {
+    let timestamp = Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")?;
+    for created_at in timestamp.find_iter(output) {
+        let age = chrono::Utc::now() - created_at.as_str().parse::<DateTime<chrono::Utc>>()?;
+        assert!(
+            age >= chrono::Duration::zero() && age < chrono::Duration::hours(1),
+            "Unexpected creation timestamp: {}",
+            created_at.as_str()
+        );
+    }
+    Ok(timestamp.replace_all(output, "<created_at>").into_owned())
+}
+
 pub fn list_databases(
     config: &str,
     api_key: &str,
@@ -104,7 +119,10 @@ pub fn list_databases(
         "AYB_API_TOKEN" => api_key,
     });
 
-    cmd.stdout(format!("{result}\n"));
+    assert_eq!(
+        mask_created_at(std::str::from_utf8(&cmd.get_output().stdout)?)?,
+        format!("{result}\n")
+    );
     Ok(())
 }
 
@@ -124,7 +142,10 @@ pub fn list_databases_no_auth(
         "list", entity, "--format", format; {}
     );
 
-    cmd.stdout(format!("{result}\n"));
+    assert_eq!(
+        mask_created_at(std::str::from_utf8(&cmd.get_output().stdout)?)?,
+        format!("{result}\n")
+    );
     Ok(())
 }
 
@@ -220,7 +241,10 @@ pub fn profile(
         "AYB_API_TOKEN" => api_key,
     });
 
-    cmd.stdout(format!("{result}\n"));
+    assert_eq!(
+        mask_created_at(std::str::from_utf8(&cmd.get_output().stdout)?)?,
+        format!("{result}\n")
+    );
     Ok(())
 }
 

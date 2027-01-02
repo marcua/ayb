@@ -137,6 +137,12 @@ pub async fn test_entity_profile_flow(page: &Page, username: &str) -> Result<(),
         "Second link should be visible after reload"
     );
 
+    // Check the date the entity was created
+    assert!(
+        page_text.contains("Joined "),
+        "Join date should be visible after reload"
+    );
+
     // Final verification screenshot
     BrowserHelpers::screenshot_compare(page, "profile_verification_complete", &[]).await?;
 

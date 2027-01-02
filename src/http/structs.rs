@@ -93,7 +93,7 @@ pub struct EntityQueryResponse {
     pub permissions: EntityPermissions,
 }
 
-impl TabularFormatter for EntityProfile {
+impl TabularFormatter for EntityQueryResponse {
     fn to_table(&self) -> Table {
         let mut table = Table::new();
         table.set_titles(Row::new(vec![
@@ -102,15 +102,17 @@ impl TabularFormatter for EntityProfile {
             Cell::new("Organization"),
             Cell::new("Location"),
             Cell::new("Links"),
+            Cell::new("Created"),
         ]));
 
         table.add_row(Row::new(vec![
-            Cell::new(self.display_name.as_deref().unwrap_or("null")),
-            Cell::new(self.description.as_deref().unwrap_or("null")),
-            Cell::new(self.organization.as_deref().unwrap_or("null")),
-            Cell::new(self.location.as_deref().unwrap_or("null")),
+            Cell::new(self.profile.display_name.as_deref().unwrap_or("null")),
+            Cell::new(self.profile.description.as_deref().unwrap_or("null")),
+            Cell::new(self.profile.organization.as_deref().unwrap_or("null")),
+            Cell::new(self.profile.location.as_deref().unwrap_or("null")),
             Cell::new(
                 &self
+                    .profile
                     .links
                     .clone()
                     .into_iter()
@@ -124,6 +126,7 @@ impl TabularFormatter for EntityProfile {
                     .collect::<Vec<String>>()
                     .join(","),
             ),
+            Cell::new(self.created_at.as_deref().unwrap_or("")),
         ]));
 
         table
@@ -136,10 +139,17 @@ impl TabularFormatter for Vec<EntityDatabase> {
         table.set_titles(Row::new(vec![
             Cell::new("Database slug"),
             Cell::new("Type"),
+            Cell::new("Created"),
         ]));
 
         self.iter()
-            .map(|v| Row::new(vec![Cell::new(&v.slug), Cell::new(&v.database_type)]))
+            .map(|v| {
+                Row::new(vec![
+                    Cell::new(&v.slug),
+                    Cell::new(&v.database_type),
+                    Cell::new(v.created_at.as_deref().unwrap_or("")),
+                ])
+            })
             .for_each(|c| {
                 table.add_row(c);
             });

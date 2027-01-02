@@ -35,7 +35,7 @@ pub async fn test_permissions(
         // Note that while the first entity can see another.sqlite,
         // the second/third entities, when granted access to
         // test.sqlite, will not be able to see another.sqlite.
-        "Database slug,Type\nanother.sqlite,sqlite\ntest.sqlite,sqlite",
+        "Database slug,Type,Created\nanother.sqlite,sqlite,<created_at>\ntest.sqlite,sqlite,<created_at>",
     )?;
     database_details(
         config_path,
@@ -95,7 +95,7 @@ pub async fn test_permissions(
         &api_keys.get("second").unwrap()[0],
         FIRST_ENTITY_SLUG,
         "csv",
-        "Database slug,Type\ntest.sqlite,sqlite",
+        "Database slug,Type,Created\ntest.sqlite,sqlite,<created_at>",
     )?;
     database_details(
         config_path,
@@ -138,7 +138,7 @@ pub async fn test_permissions(
         &api_keys.get("second").unwrap()[0],
         FIRST_ENTITY_SLUG,
         "csv",
-        "Database slug,Type\ntest.sqlite,sqlite",
+        "Database slug,Type,Created\ntest.sqlite,sqlite,<created_at>",
     )?;
     database_details(
         config_path,
@@ -248,7 +248,7 @@ pub async fn test_permissions(
         &api_keys.get("second").unwrap()[0],
         FIRST_ENTITY_SLUG,
         "csv",
-        "Database slug,Type\ntest.sqlite,sqlite",
+        "Database slug,Type,Created\ntest.sqlite,sqlite,<created_at>",
     )?;
     // Second entity can get details on its ReadOnly access level.
     database_details(
@@ -353,7 +353,7 @@ pub async fn test_permissions(
         &api_keys.get("second").unwrap()[0],
         FIRST_ENTITY_SLUG,
         "csv",
-        "Database slug,Type\ntest.sqlite,sqlite",
+        "Database slug,Type,Created\ntest.sqlite,sqlite,<created_at>",
     )?;
     // Second entity can read its own ReadWrite access.
     database_details(
@@ -452,7 +452,7 @@ pub async fn test_permissions(
         &api_keys.get("second").unwrap()[0],
         FIRST_ENTITY_SLUG,
         "csv",
-        "Database slug,Type\ntest.sqlite,sqlite",
+        "Database slug,Type,Created\ntest.sqlite,sqlite,<created_at>",
     )?;
     // Second entity can manage snapshots on the database.
     let snapshots = list_snapshots(
@@ -538,7 +538,7 @@ pub async fn test_permissions(
         &api_keys.get("third").unwrap()[0],
         FIRST_ENTITY_SLUG,
         "csv",
-        "Database slug,Type\ntest.sqlite,sqlite",
+        "Database slug,Type,Created\ntest.sqlite,sqlite,<created_at>",
     )?;
     database_details(
         config_path,
@@ -618,7 +618,7 @@ pub async fn test_permissions(
         &api_keys.get("third").unwrap()[0],
         FIRST_ENTITY_SLUG,
         "csv",
-        "Database slug,Type\ntest.sqlite,sqlite",
+        "Database slug,Type,Created\ntest.sqlite,sqlite,<created_at>",
     )?;
     // Third entity can identify its own ReadOnly access.
     database_details(
