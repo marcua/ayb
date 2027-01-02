@@ -1,6 +1,6 @@
 use super::snapshots::{
-    hide_older_snapshot_rows, wait_for_new_snapshot, wait_for_restore, wait_for_settled_snapshots,
-    SNAPSHOT_DATE_SELECTORS,
+    hide_older_snapshot_rows, hide_snapshot_list, wait_for_new_snapshot,
+    wait_for_restore_to_finish, wait_for_settled_snapshots, SNAPSHOT_DATE_SELECTORS,
 };
 use crate::utils::browser::BrowserHelpers;
 use playwright_rs::{ClickOptions, FillOptions, GotoOptions, Page, WaitForOptions};
@@ -251,7 +251,9 @@ pub async fn test_duckdb_flow(
         .click(Some(ClickOptions::builder().timeout(5000.0).build()))
         .await?;
 
-    // Wait for the list to render so its dates exist to be hidden
+    // The tab loads the list in the background. Wait for its rows:
+    // screenshot_compare can only hide the dates of rows that are already
+    // there, and ones that arrive later would show their real dates.
     page.locator("#snapshots-list-container tbody tr:nth-child(2)")
         .first()
         .wait_for(Some(WaitForOptions::builder().timeout(5000.0).build()))
@@ -291,7 +293,8 @@ pub async fn test_duckdb_flow(
         .click(Some(ClickOptions::builder().timeout(15000.0).build()))
         .await?;
 
-    wait_for_restore(page).await?;
+    wait_for_restore_to_finish(page).await?;
+    hide_snapshot_list(page).await?;
 
     BrowserHelpers::screenshot_compare(page, "duckdb_snapshots_restored", &[]).await?;
 

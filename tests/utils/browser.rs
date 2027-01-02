@@ -1,7 +1,7 @@
 use image::GenericImageView;
 use playwright_rs::{
     Browser, BrowserContext, BrowserContextOptions, BrowserType, LaunchOptions, Page, Playwright,
-    ScreenshotOptions,
+    ScreenshotOptions, WaitForOptions,
 };
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -102,6 +102,19 @@ impl BrowserHelpers {
         }
 
         Err("No working browser found. Tried Playwright-installed and system browsers.".into())
+    }
+
+    /// Waits for the server's success message to appear in `results`, the
+    /// selector of the element a form shows its outcome in.
+    pub async fn wait_for_success(
+        page: &Page,
+        results: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        page.locator(format!("{results}:has-text('Success')"))
+            .first()
+            .wait_for(Some(WaitForOptions::builder().timeout(15000.0).build()))
+            .await?;
+        Ok(())
     }
 
     /// Take a screenshot and compare it to a stored reference image

@@ -175,6 +175,7 @@ pub async fn test_permissions_flow(base_url: &str, test_type: &str) -> Result<()
         .click(Some(ClickOptions::builder().timeout(5000.0).build()))
         .await?;
 
+    BrowserHelpers::wait_for_success(&user_a.page, "#public-sharing-results").await?;
     BrowserHelpers::screenshot_compare(&user_a.page, "userA_set_public_readonly", &[]).await?;
 
     // Users B and C should now be able to access the database
@@ -286,6 +287,7 @@ pub async fn test_permissions_flow(base_url: &str, test_type: &str) -> Result<()
         .click(Some(ClickOptions::builder().timeout(5000.0).build()))
         .await?;
 
+    BrowserHelpers::wait_for_success(&user_a.page, "#public-sharing-results").await?;
     BrowserHelpers::screenshot_compare(&user_a.page, "userA_set_back_to_private", &[]).await?;
 
     // User A shares specifically with User B
@@ -313,6 +315,7 @@ pub async fn test_permissions_flow(base_url: &str, test_type: &str) -> Result<()
         .click(Some(ClickOptions::builder().timeout(5000.0).build()))
         .await?;
 
+    BrowserHelpers::wait_for_success(&user_a.page, "#sharing-results").await?;
     // Sleep a little bit so new sharing table can be retrieved/rendered.
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
 

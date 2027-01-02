@@ -81,17 +81,10 @@ pub async fn hide_older_snapshot_rows(page: &Page) -> Result<(), Box<dyn Error>>
     Ok(())
 }
 
-/// Waits for a confirmed restore to finish and readies the page for a
-/// screenshot: the success message is shown and the restore dialog has
-/// closed. The snapshot list is hidden, since what it shows by then
-/// depends on timing: it reloads after the restore, and a snapshot round
-/// may or may not have captured the restored contents yet (the list
-/// itself is covered by the earlier screenshot).
-pub async fn wait_for_restore(page: &Page) -> Result<(), Box<dyn Error>> {
-    page.locator("#restore-snapshot-results:has-text('Success')")
-        .first()
-        .wait_for(Some(WaitForOptions::builder().timeout(15000.0).build()))
-        .await?;
+/// Waits for a restore to finish after it's been confirmed in the dialog:
+/// the page shows the server's success message, and the dialog has closed.
+pub async fn wait_for_restore_to_finish(page: &Page) -> Result<(), Box<dyn Error>> {
+    BrowserHelpers::wait_for_success(page, "#restore-snapshot-results").await?;
     page.locator("#restore-snapshot-modal")
         .first()
         .wait_for(Some(
@@ -101,6 +94,14 @@ pub async fn wait_for_restore(page: &Page) -> Result<(), Box<dyn Error>> {
                 .build(),
         ))
         .await?;
+    Ok(())
+}
+
+/// Hides the snapshot list in screenshots taken after a restore. The list
+/// reloads then, and what it shows depends on timing: a snapshot round may
+/// or may not have captured the restored contents yet. The screenshot from
+/// before the restore covers the list itself.
+pub async fn hide_snapshot_list(page: &Page) -> Result<(), Box<dyn Error>> {
     page.evaluate::<serde_json::Value, serde_json::Value>(
         "document.getElementById('snapshots-list-container').style.visibility = 'hidden'",
         None,
@@ -244,7 +245,9 @@ pub async fn test_snapshots_flow(
         .click(Some(ClickOptions::builder().timeout(5000.0).build()))
         .await?;
 
-    // Wait for the list to render so its dates exist to be hidden
+    // The tab loads the list in the background. Wait for its rows:
+    // screenshot_compare can only hide the dates of rows that are already
+    // there, and ones that arrive later would show their real dates.
     page.locator("#snapshots-list-container tbody tr:nth-child(2)")
         .first()
         .wait_for(Some(WaitForOptions::builder().timeout(5000.0).build()))
@@ -282,7 +285,8 @@ pub async fn test_snapshots_flow(
         .click(Some(ClickOptions::builder().timeout(15000.0).build()))
         .await?;
 
-    wait_for_restore(page).await?;
+    wait_for_restore_to_finish(page).await?;
+    hide_snapshot_list(page).await?;
 
     BrowserHelpers::screenshot_compare(page, "snapshots_restored", &[]).await?;
 
