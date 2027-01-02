@@ -82,8 +82,14 @@ pub async fn hide_older_snapshot_rows(page: &Page) -> Result<(), Box<dyn Error>>
 }
 
 /// Waits for a restore to finish after it's been confirmed in the dialog:
-/// the page shows the server's success message, and the dialog has closed.
-pub async fn wait_for_restore_to_finish(page: &Page) -> Result<(), Box<dyn Error>> {
+/// the page shows the server's success message, the dialog has closed, and
+/// the snapshot list has reloaded. Fails if the two newest snapshots from
+/// before the restore (`previous`, newest first) are gone.
+pub async fn wait_for_restore_to_finish(
+    page: &Page,
+    database_path: &str,
+    previous: &[String],
+) -> Result<(), Box<dyn Error>> {
     BrowserHelpers::wait_for_success(page, "#restore-snapshot-results").await?;
     page.locator("#restore-snapshot-modal")
         .first()
@@ -94,19 +100,21 @@ pub async fn wait_for_restore_to_finish(page: &Page) -> Result<(), Box<dyn Error
                 .build(),
         ))
         .await?;
-    Ok(())
-}
+    // The earlier list screenshot styled the date cells to hide them, so
+    // an unstyled one means the list has reloaded. Requiring it in the
+    // second row also fails if the list comes back without its snapshots.
+    page.locator("#snapshots-list-container tbody tr:nth-child(2) td:nth-child(2):not([style])")
+        .first()
+        .wait_for(Some(WaitForOptions::builder().timeout(5000.0).build()))
+        .await?;
 
-/// Hides the snapshot list in screenshots taken after a restore. The list
-/// reloads then, and what it shows depends on timing: a snapshot round may
-/// or may not have captured the restored contents yet. The screenshot from
-/// before the restore covers the list itself.
-pub async fn hide_snapshot_list(page: &Page) -> Result<(), Box<dyn Error>> {
-    page.evaluate::<serde_json::Value, serde_json::Value>(
-        "document.getElementById('snapshots-list-container').style.visibility = 'hidden'",
-        None,
-    )
-    .await?;
+    let ids = list_snapshot_ids(page, database_path).await?;
+    for id in previous.iter().take(2) {
+        assert!(
+            ids.contains(id),
+            "Snapshot {id} should still exist after the restore: {ids:?}"
+        );
+    }
     Ok(())
 }
 
@@ -285,10 +293,9 @@ pub async fn test_snapshots_flow(
         .click(Some(ClickOptions::builder().timeout(15000.0).build()))
         .await?;
 
-    wait_for_restore_to_finish(page).await?;
-    hide_snapshot_list(page).await?;
+    wait_for_restore_to_finish(page, &database_path, &snapshots_after_insert).await?;
 
-    BrowserHelpers::screenshot_compare(page, "snapshots_restored", &[]).await?;
+    BrowserHelpers::screenshot_compare(page, "snapshots_restored", SNAPSHOT_DATE_SELECTORS).await?;
 
     // Step 10: Navigate back to database page to verify restoration
     let database_url = format!("{}/{}/test.sqlite", base_url, username);

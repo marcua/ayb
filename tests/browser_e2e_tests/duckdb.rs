@@ -1,6 +1,6 @@
 use super::snapshots::{
-    hide_older_snapshot_rows, hide_snapshot_list, wait_for_new_snapshot,
-    wait_for_restore_to_finish, wait_for_settled_snapshots, SNAPSHOT_DATE_SELECTORS,
+    hide_older_snapshot_rows, wait_for_new_snapshot, wait_for_restore_to_finish,
+    wait_for_settled_snapshots, SNAPSHOT_DATE_SELECTORS,
 };
 use crate::utils::browser::BrowserHelpers;
 use playwright_rs::{ClickOptions, FillOptions, GotoOptions, Page, WaitForOptions};
@@ -293,10 +293,10 @@ pub async fn test_duckdb_flow(
         .click(Some(ClickOptions::builder().timeout(15000.0).build()))
         .await?;
 
-    wait_for_restore_to_finish(page).await?;
-    hide_snapshot_list(page).await?;
+    wait_for_restore_to_finish(page, &database_path, &snapshots_after_insert).await?;
 
-    BrowserHelpers::screenshot_compare(page, "duckdb_snapshots_restored", &[]).await?;
+    BrowserHelpers::screenshot_compare(page, "duckdb_snapshots_restored", SNAPSHOT_DATE_SELECTORS)
+        .await?;
 
     // Step 17: Navigate back to database page to verify restoration
     page.goto(
