@@ -1,7 +1,7 @@
 use image::GenericImageView;
 use playwright_rs::{
     Browser, BrowserContext, BrowserContextOptions, BrowserType, LaunchOptions, Page, Playwright,
-    ScreenshotOptions,
+    ScreenshotOptions, WaitForOptions,
 };
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -104,6 +104,19 @@ impl BrowserHelpers {
         Err("No working browser found. Tried Playwright-installed and system browsers.".into())
     }
 
+    /// Waits for the server's success message to appear in `results`, the
+    /// selector of the element a form shows its outcome in.
+    pub async fn wait_for_success(
+        page: &Page,
+        results: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        page.locator(format!("{results}:has-text('Success')"))
+            .first()
+            .wait_for(Some(WaitForOptions::builder().timeout(15000.0).build()))
+            .await?;
+        Ok(())
+    }
+
     /// Take a screenshot and compare it to a stored reference image
     /// Optionally grey out elements that should be ignored in comparison
     /// Automatically prints comparison results with standardized messages
@@ -140,13 +153,17 @@ impl BrowserHelpers {
         let current_path = format!("{}/{}_current.png", screenshots_dir, prefixed_name);
         let diff_path = format!("{}/{}_diff.png", screenshots_dir, prefixed_name);
 
-        // Grey out specified elements before taking screenshot
+        // Grey out specified elements before taking screenshot, for
+        // content that changes from run to run (like timestamps). Their
+        // text is replaced with a fixed placeholder of the same length,
+        // so its width doesn't shift the layout, and then hidden.
         for selector in selectors_to_grey {
             let script = format!(
                 r#"
                 document.querySelectorAll('{}').forEach(el => {{
+                    el.textContent = '0'.repeat(el.textContent.length);
                     el.style.background = '#f0f0f0';
-                    el.style.color = '#888888';
+                    el.style.color = 'transparent';
                     el.style.borderColor = '#cccccc';
                 }});
                 "#,
