@@ -5,8 +5,9 @@ use std::time::{Duration, Instant};
 
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(30);
 const SNAPSHOT_POLL_INTERVAL: Duration = Duration::from_millis(500);
-// Automatic snapshots run every 2s (see the test server config).
-const SNAPSHOTS_SETTLED_AFTER: Duration = Duration::from_secs(6);
+// Three rounds of automatic snapshots, which run every 2s (see the test
+// server config).
+const SNAPSHOTS_UNCHANGED_FOR: Duration = Duration::from_secs(6);
 
 /// Snapshot list cells whose contents change from run to run, hidden in
 /// screenshots.
@@ -34,13 +35,15 @@ async fn list_snapshot_ids(
     Ok(serde_json::from_value(ids)?)
 }
 
-/// Waits until a database's current contents have been snapshotted and
-/// returns its snapshot IDs, newest first. Automatic snapshots skip a
-/// round while the previous one is still running, so under load they can
-/// lag well behind a fixed sleep. A snapshot is only uploaded for new
-/// contents, so once the current contents are captured the list stops
-/// changing: wait for it to be non-empty and unchanged for a few rounds.
-pub async fn wait_for_settled_snapshots(
+/// Waits until a database has snapshots and the list of them hasn't changed
+/// for `SNAPSHOTS_UNCHANGED_FOR`, and returns their IDs, newest first.
+///
+/// The newest one should then hold the database's current contents: a
+/// snapshot is only added for new contents, and several rounds have had the
+/// chance to add one. That's an assumption, not a guarantee, since a round
+/// that takes longer than the wait looks the same as having nothing to add.
+/// Callers should check that they got the snapshots they expect.
+pub async fn wait_for_snapshots_to_stop_changing(
     page: &Page,
     database_path: &str,
 ) -> Result<Vec<String>, Box<dyn Error>> {
@@ -48,11 +51,13 @@ pub async fn wait_for_settled_snapshots(
     let mut ids = list_snapshot_ids(page, database_path).await?;
     let mut unchanged_since = Instant::now();
     loop {
-        if !ids.is_empty() && unchanged_since.elapsed() >= SNAPSHOTS_SETTLED_AFTER {
+        if !ids.is_empty() && unchanged_since.elapsed() >= SNAPSHOTS_UNCHANGED_FOR {
             return Ok(ids);
         }
         if Instant::now() > deadline {
-            return Err(format!("Snapshots of {database_path} didn't settle: {ids:?}").into());
+            return Err(
+                format!("Snapshots of {database_path} didn't stop changing: {ids:?}").into(),
+            );
         }
         tokio::time::sleep(SNAPSHOT_POLL_INTERVAL).await;
         let latest = list_snapshot_ids(page, database_path).await?;
@@ -118,26 +123,6 @@ pub async fn wait_for_restore_to_finish(
     Ok(())
 }
 
-/// Waits until a snapshot that isn't in `previous` is the newest one, and
-/// returns the database's snapshot IDs, newest first.
-pub async fn wait_for_new_snapshot(
-    page: &Page,
-    database_path: &str,
-    previous: &[String],
-) -> Result<Vec<String>, Box<dyn Error>> {
-    let deadline = Instant::now() + SNAPSHOT_TIMEOUT;
-    loop {
-        let ids = list_snapshot_ids(page, database_path).await?;
-        if ids.first().is_some_and(|newest| !previous.contains(newest)) {
-            return Ok(ids);
-        }
-        if Instant::now() > deadline {
-            return Err(format!("No new snapshot of {database_path}: {ids:?}").into());
-        }
-        tokio::time::sleep(SNAPSHOT_POLL_INTERVAL).await;
-    }
-}
-
 pub async fn test_snapshots_flow(
     page: &Page,
     username: &str,
@@ -184,7 +169,7 @@ pub async fn test_snapshots_flow(
 
     // Step 3: Wait for an automatic snapshot of the current (2-row) contents
     let database_path = format!("{}/test.sqlite", username);
-    let snapshots_before_insert = wait_for_settled_snapshots(page, &database_path).await?;
+    let snapshots_before_insert = wait_for_snapshots_to_stop_changing(page, &database_path).await?;
 
     // Step 4: Insert a new row
     let insert_query = "INSERT INTO test_table (fname, lname) VALUES ('snapshot', 'test');";
@@ -238,8 +223,7 @@ pub async fn test_snapshots_flow(
     // Step 6: Wait for an automatic snapshot of the 3-row contents. The
     // restore below picks the second-newest snapshot, which must then be
     // the 2-row one.
-    let snapshots_after_insert =
-        wait_for_new_snapshot(page, &database_path, &snapshots_before_insert).await?;
+    let snapshots_after_insert = wait_for_snapshots_to_stop_changing(page, &database_path).await?;
     assert_eq!(
         snapshots_after_insert.get(1),
         snapshots_before_insert.first(),

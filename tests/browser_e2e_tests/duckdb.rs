@@ -1,6 +1,6 @@
 use super::snapshots::{
-    hide_older_snapshot_rows, wait_for_new_snapshot, wait_for_restore_to_finish,
-    wait_for_settled_snapshots, SNAPSHOT_DATE_SELECTORS,
+    hide_older_snapshot_rows, wait_for_restore_to_finish, wait_for_snapshots_to_stop_changing,
+    SNAPSHOT_DATE_SELECTORS,
 };
 use crate::utils::browser::BrowserHelpers;
 use playwright_rs::{ClickOptions, FillOptions, GotoOptions, Page, WaitForOptions};
@@ -183,7 +183,7 @@ pub async fn test_duckdb_flow(
     // Step 10: Wait for an automatic snapshot of the current (2-row)
     // contents
     let database_path = format!("{}/test.duckdb", username);
-    let snapshots_before_insert = wait_for_settled_snapshots(page, &database_path).await?;
+    let snapshots_before_insert = wait_for_snapshots_to_stop_changing(page, &database_path).await?;
 
     // Step 11: Insert a new row
     let insert_query = "INSERT INTO test_table (fname, lname) VALUES ('snapshot', 'test');";
@@ -237,8 +237,7 @@ pub async fn test_duckdb_flow(
     // Step 13: Wait for an automatic snapshot of the 3-row contents. The
     // restore below picks the second-newest snapshot, which must then be
     // the 2-row one.
-    let snapshots_after_insert =
-        wait_for_new_snapshot(page, &database_path, &snapshots_before_insert).await?;
+    let snapshots_after_insert = wait_for_snapshots_to_stop_changing(page, &database_path).await?;
     assert_eq!(
         snapshots_after_insert.get(1),
         snapshots_before_insert.first(),
